@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de la Ecuación de Schrödinger</title>
+<!-- Fuentes amigables y educativas -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  /* Tipografía: Serif para texto/títulos, redonda para UI/números */
+  --font-math: 'Lora', serif;
+  --font-ui: 'Nunito', sans-serif;
+  
+  /* Paleta "Cuaderno / Laboratorio Claro" */
+  --bg-page: #f9f8f6;       /* Crema suave */
+  --bg-card: #ffffff;
+  --bg-control: #f0eee6;
+  --text-main: #2d3748;     /* Gris oscuro cálido */
+  --text-muted: #718096;
+  --accent-main: #d96c4a;   /* Terracota */
+  --accent-hover: #c05c3d;
+  --accent-blue: #4a7a8c;
+  --accent-green: #5a8c6a;
+  --accent-yellow: #d9a05b;
+  
+  --shadow-soft: 0 12px 36px -12px rgba(45, 55, 72, 0.1);
+  --border-soft: rgba(0,0,0,0.05);
+  --grid-dots: rgba(0,0,0,0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Paleta "Pizarra / Tinta Oscura" */
+    --bg-page: #151922;       /* Azul noche muy oscuro */
+    --bg-card: #1e2430;
+    --bg-control: #283040;
+    --text-main: #e2e8f0;
+    --text-muted: #a0aec0;
+    --accent-main: #e2876b;
+    --accent-hover: #f0977d;
+    --shadow-soft: 0 12px 36px -12px rgba(0, 0, 0, 0.5);
+    --border-soft: rgba(255,255,255,0.05);
+    --grid-dots: rgba(255,255,255,0.04);
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+h1, h2, h3 { font-family: var(--font-math); font-weight: 600; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+
+.app-container {
+  width: 100%;
+  max-width: 860px;
+}
+
+/* Encabezado */
+.header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+.header h1 {
+  font-size: 2.2rem;
+  color: var(--text-main);
+  margin-bottom: 0.5rem;
+}
+.header p {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.tabs-container {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+}
+.tab {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-soft);
+  padding: 10px 20px;
+  border-radius: 999px; /* Forma de píldora */
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.tab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+  color: var(--text-main);
+}
+.tab.active {
+  background: var(--accent-main);
+  color: white;
+  border-color: var(--accent-main);
+  box-shadow: 0 6px 15px rgba(217, 108, 74, 0.3);
+}
+
+.section { display: none; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.section.active { display: block; }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card {
+  background: var(--bg-card);
+  border-radius: 24px;
+  padding: 2rem;
+  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--border-soft);
+  margin-bottom: 1.5rem;
+}
+
+.controls-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-bottom: 2rem;
+}
+
+.ctrl-item {
+  flex: 1 1 min-width(200px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ctrl-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.ctrl-val {
+  color: var(--accent-main);
+  font-family: var(--font-math);
+  font-size: 16px;
+  font-weight: 600;
+  background: var(--bg-control);
+  padding: 2px 10px;
+  border-radius: 12px;
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  background: transparent;
+}
+input[type=range]:focus { outline: none; }
+input[type=range]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 8px;
+  cursor: pointer;
+  background: var(--bg-control);
+  border-radius: 8px;
+}
+input[type=range]::-webkit-slider-thumb {
+  height: 20px;
+  width: 20px;
+  border-radius: 50%;
+  background: var(--accent-main);
+  cursor: pointer;
+  -webkit-appearance: none;
+  margin-top: -6px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+  transition: transform 0.1s;
+}
+input[type=range]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+input[type=range]::-moz-range-track {
+  width: 100%; height: 8px; cursor: pointer;
+  background: var(--bg-control); border-radius: 8px;
+}
+input[type=range]::-moz-range-thumb {
+  height: 20px; width: 20px; border-radius: 50%;
+  background: var(--accent-main); cursor: pointer; border: none;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+}
+
+.metrics-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 2rem;
+  justify-content: center;
+}
+.metric-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  background: var(--bg-control);
+  padding: 8px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.m-lbl { color: var(--text-muted); font-weight: 600; }
+.m-val { color: var(--text-main); font-family: var(--font-math); font-weight: 600; font-size: 16px;}
+
+.canvas-wrapper {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--bg-page);
+  /* Patrón de puntos sutil (papel milimetrado) */
+  background-image: radial-gradient(var(--grid-dots) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+  border: 1px solid var(--border-soft);
+  box-shadow: inset 0 2px 10px rgba(0,0,0,0.02);
+}
+.canvas-title {
+  position: absolute;
+  top: 15px; left: 20px;
+  font-family: var(--font-math);
+  font-size: 15px;
+  color: var(--text-muted);
+  font-style: italic;
+  pointer-events: none;
+}
+canvas { width: 100%; display: block; }
+
+/* Botones amigables */
+.btn-row { display: flex; gap: 12px; margin-bottom: 1.5rem; justify-content: center; }
+button.action-btn {
+  padding: 10px 24px; font-size: 15px; border-radius: 12px; border: none;
+  cursor: pointer; font-family: var(--font-ui); font-weight: 600;
+  background: var(--bg-control); color: var(--text-main);
+  transition: all 0.2s; display: flex; align-items: center; gap: 8px;
+}
+button.action-btn:hover { background: #e2e8f0; transform: translateY(-1px); }
+.dark-mode button.action-btn:hover { background: #334155; }
+button.action-btn.primary { background: var(--accent-main); color: white; box-shadow: 0 4px 12px rgba(217, 108, 74, 0.3); }
+button.action-btn.primary:hover { background: var(--accent-hover); }
+
+/* Leyenda estilo orgánico */
+.legend-row {
+  display: flex; gap: 20px; justify-content: center; margin-top: 15px;
+  font-size: 13px; font-weight: 600; color: var(--text-muted);
+}
+.leg-item { display: flex; align-items: center; gap: 6px; }
+.leg-line { width: 16px; height: 3px; border-radius: 2px; }
+.leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* Texto explicativo sin caja rígida */
+.explanation {
+  font-family: var(--font-math);
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 1.5rem;
+  padding: 0 20px;
+}
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="header">
+    <h1>Simulador Cuántico</h1>
+    <p>Explora la ecuación de Schrödinger de forma interactiva</p>
+  </div>
+
+  <div class="tabs-container">
+    <button class="tab active" onclick="switchTab(0)">Función de onda ψ(x)</button>
+    <button class="tab" onclick="switchTab(1)">Densidad |ψ|²</button>
+    <button class="tab" onclick="switchTab(2)">Efecto Túnel</button>
+    <button class="tab" onclick="switchTab(3)">Evolución Temporal</button>
+  </div>
+
+  <!-- ══════ TAB 0: FUNCIÓN DE ONDA ══════ -->
+  <div class="section active" id="sec0">
+    <div class="card">
+      <div class="controls-layout">
+        <div class="ctrl-item">
+          <div class="ctrl-header">Nivel de energía (n) <span class="ctrl-val" id="w-n-v">1</span></div>
+          <input type="range" min="1" max="6" step="1" value="1" id="w-n">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Ancho del pozo (L) <span class="ctrl-val" id="w-L-v">1.0 nm</span></div>
+          <input type="range" min="0.5" max="3" step="0.1" value="1" id="w-L">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Masa (m) <span class="ctrl-val" id="w-m-v">1.0 mₑ</span></div>
+          <input type="range" min="0.1" max="3" step="0.1" value="1" id="w-m">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Modo Superposición <span class="ctrl-val" id="w-ov-v">No</span></div>
+          <input type="range" min="0" max="1" step="1" value="0" id="w-ov">
+        </div>
+      </div>
+      
+      <div class="metrics-bar">
+        <div class="metric-pill"><span class="m-lbl">Energía Eₙ:</span><span class="m-val" id="w-en">—</span></div>
+        <div class="metric-pill"><span class="m-lbl">Nodos:</span><span class="m-val" id="w-nd">—</span></div>
+        <div class="metric-pill"><span class="m-lbl">λ de Broglie:</span><span class="m-val" id="w-lam">—</span></div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <div class="canvas-title">ψₙ(x) - Pozo de potencial infinito</div>
+        <canvas id="wc" height="280"></canvas>
+      </div>
+      
+      <div class="legend-row">
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-blue)"></div> <span>Amplitud de onda</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ TAB 1: DENSIDAD ══════ -->
+  <div class="section" id="sec1">
+    <div class="card">
+      <div class="controls-layout">
+        <div class="ctrl-item">
+          <div class="ctrl-header">Estado Cuántico (n) <span class="ctrl-val" id="d-n-v">1</span></div>
+          <input type="range" min="1" max="15" step="1" value="1" id="d-n">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Ancho del sistema (L) <span class="ctrl-val" id="d-L-v">1.0 nm</span></div>
+          <input type="range" min="0.5" max="3" step="0.1" value="1" id="d-L">
+        </div>
+      </div>
+      
+      <div class="metrics-bar">
+        <div class="metric-pill"><span class="m-lbl">Picos de Probabilidad:</span><span class="m-val" id="d-mx">—</span></div>
+        <div class="metric-pill"><span class="m-lbl">Posición esperada ⟨x⟩:</span><span class="m-val" id="d-xex">—</span></div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <div class="canvas-title">Densidad de Probabilidad |ψₙ(x)|²</div>
+        <canvas id="dc" height="280"></canvas>
+      </div>
+      
+      <div class="legend-row">
+        <div class="leg-item"><div class="leg-dot" style="background:var(--accent-blue)"></div> <span>|ψ(x)|²</span></div>
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-yellow)"></div> <span>Promedio ⟨x⟩</span></div>
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-green); border-top: 2px dashed #fff;"></div> <span>Límite Clásico</span></div>
+      </div>
+      
+      <div class="explanation" id="d-info"></div>
+    </div>
+  </div>
+
+  <!-- ══════ TAB 2: BARRERA ══════ -->
+  <div class="section" id="sec2">
+    <div class="card">
+      <div class="controls-layout">
+        <div class="ctrl-item">
+          <div class="ctrl-header">Energía Partícula (E) <span class="ctrl-val" id="b-E-v">0.5</span></div>
+          <input type="range" min="0.05" max="2" step="0.05" value="0.5" id="b-E">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Altura Barrera (V₀) <span class="ctrl-val" id="b-V-v">1.0</span></div>
+          <input type="range" min="0.2" max="3" step="0.1" value="1" id="b-V">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Ancho Barrera (a) <span class="ctrl-val" id="b-a-v">1.0</span></div>
+          <input type="range" min="0.2" max="3" step="0.1" value="1" id="b-a">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Masa Partícula (m) <span class="ctrl-val" id="b-m-v">1.0</span></div>
+          <input type="range" min="0.1" max="3" step="0.1" value="1" id="b-m">
+        </div>
+      </div>
+      
+      <div class="metrics-bar">
+        <div class="metric-pill"><span class="m-lbl">Transmisión:</span><span class="m-val" id="b-T">—</span></div>
+        <div class="metric-pill"><span class="m-lbl">Reflexión:</span><span class="m-val" id="b-R">—</span></div>
+        <div class="metric-pill"><span class="m-lbl">Estado:</span><span class="m-val" id="b-reg" style="color:var(--accent-main)">—</span></div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <canvas id="bc" height="300"></canvas>
+      </div>
+      
+      <div class="legend-row">
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-blue)"></div> <span>Incidente + Reflejada</span></div>
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-green)"></div> <span>Transmitida</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--accent-yellow); opacity: 0.5;"></div> <span>Barrera V(x)</span></div>
+      </div>
+      
+      <div class="explanation" id="b-info"></div>
+    </div>
+  </div>
+
+  <!-- ══════ TAB 3: EVOLUCIÓN TEMPORAL ══════ -->
+  <div class="section" id="sec3">
+    <div class="card">
+      <div class="controls-layout">
+        <div class="ctrl-item">
+          <div class="ctrl-header">Centro Paquete (n) <span class="ctrl-val" id="t-n-v">3</span></div>
+          <input type="range" min="1" max="8" step="1" value="3" id="t-n">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Dispersión (σ) <span class="ctrl-val" id="t-s-v">1.5</span></div>
+          <input type="range" min="0.5" max="4" step="0.5" value="1.5" id="t-s">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Velocidad Anim. <span class="ctrl-val" id="t-sp-v">2×</span></div>
+          <input type="range" min="1" max="5" step="1" value="2" id="t-sp">
+        </div>
+        <div class="ctrl-item">
+          <div class="ctrl-header">Modos en suma <span class="ctrl-val" id="t-nm-v">5</span></div>
+          <input type="range" min="2" max="10" step="1" value="5" id="t-nm">
+        </div>
+      </div>
+      
+      <div class="btn-row">
+        <button class="action-btn primary" id="t-play" onclick="toggleAnim()">
+          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M14 19V5h4v14h-4zm-8 0V5h4v14H6z"/></svg> Pausar
+        </button>
+        <button class="action-btn" onclick="resetAnim()">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg> Reiniciar
+        </button>
+      </div>
+
+      <div class="metrics-bar">
+        <div class="metric-pill"><span class="m-lbl">Tiempo (t):</span><span class="m-val" id="t-tv">0.00</span></div>
+        <div class="metric-pill"><span class="m-lbl">Centroide ⟨x⟩:</span><span class="m-val" id="t-xex">—</span></div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <div class="canvas-title">Ψ(x,t) Evolucionando</div>
+        <canvas id="tc" height="300"></canvas>
+      </div>
+      
+      <div class="legend-row">
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-blue)"></div> <span>Parte Real</span></div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--accent-main)"></div> <span>Envolvente |Ψ|²</span></div>
+        <div class="leg-item"><div class="leg-line" style="background:var(--accent-yellow)"></div> <span>Centroide ⟨x⟩</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Colores de ondas armónicos con el nuevo diseño
+const COLS = ['#4a7a8c','#5a8c6a','#d9a05b','#8c6b9e','#d96c4a','#c45b73','#e08c4e','#458f8b'];
+let currentTab = 0;
+let animId = null, animT = 0, animRunning = true;
+
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',j===i));
+  document.querySelectorAll('.section').forEach((s,j)=>s.classList.toggle('active',j===i));
+  currentTab = i;
+  if(i===3 && !animId) startAnim();
+  if(i!==3) stopAnim();
+  setTimeout(renderAll, 10);
+}
+
+function dpr(){return window.devicePixelRatio||1}
+
+function initCvs(id,h){
+  const cvs=document.getElementById(id);
+  // Ancho basado en el contenedor envolvente (.canvas-wrapper)
+  const w=cvs.parentElement.getBoundingClientRect().width; 
+  const d=dpr();
+  cvs.width=w*d; cvs.height=h*d;
+  cvs.style.width=w+'px'; cvs.style.height=h+'px';
+  const ctx=cvs.getContext('2d'); 
+  ctx.scale(d,d);
+  return {ctx,w,h};
+}
+
+function dark(){return window.matchMedia('(prefers-color-scheme:dark)').matches}
+
+function themeColors(){
+  const d=dark();
+  return {
+    text: d ? '#e2e8f0' : '#2d3748',
+    muted: d ? '#a0aec0' : '#718096',
+    grid: d ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
+    axis: d ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)',
+    wall: d ? '#283040' : '#e2e8f0', // Muros del pozo más suaves
+    blue: '#4a7a8c',
+    green: '#5a8c6a',
+    yellow: '#d9a05b',
+    red: '#d96c4a'
+  };
+}
+
+function drawWave(){
+  const n=+document.getElementById('w-n').value;
+  const L=+document.getElementById('w-L').value;
+  const m=+document.getElementById('w-m').value;
+  const ov=+document.getElementById('w-ov').value;
+  
+  document.getElementById('w-n-v').textContent=n;
+  document.getElementById('w-L-v').textContent=L.toFixed(1)+' nm';
+  document.getElementById('w-m-v').textContent=m.toFixed(1)+' mₑ';
+  document.getElementById('w-ov-v').textContent=ov?'Sí':'No';
+  
+  const En=(n*n*Math.PI*Math.PI)/(2*m*L*L);
+  document.getElementById('w-en').textContent=En.toFixed(3)+' u.a.';
+  document.getElementById('w-nd').textContent=String(n-1);
+  document.getElementById('w-lam').textContent=(2*L/n).toFixed(2)+' nm';
+
+  const {ctx,w,h}=initCvs('wc',280);
+  const T=themeColors();
+  const pad={t:50,b:40,l:60,r:40};
+  const cw=w-pad.l-pad.r, ch=h-pad.t-pad.b;
+  const cx0=pad.l, cy0=pad.t+ch/2;
+  ctx.clearRect(0,0,w,h);
+
+  // Líneas de referencia horizontales (más suaves)
+  ctx.strokeStyle=T.grid; ctx.lineWidth=1;
+  [-1,-0.5,0,0.5,1].forEach(v=>{
+    const y=cy0-v*ch*0.44;
+    ctx.beginPath();ctx.moveTo(cx0,y);ctx.lineTo(cx0+cw,y);ctx.stroke();
+  });
+  
+  // Eje central
+  ctx.strokeStyle=T.axis; ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx0,cy0);ctx.lineTo(cx0+cw,cy0);ctx.stroke();
+  
+  // Ejes límite
+  ctx.beginPath();ctx.moveTo(cx0,pad.t);ctx.lineTo(cx0,pad.t+ch);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx0+cw,pad.t);ctx.lineTo(cx0+cw,pad.t+ch);ctx.stroke();
+  
+  // Sombras/Paredes del pozo
+  ctx.fillStyle=T.wall;
+  ctx.fillRect(0,0,cx0,h); // Relleno fuera del pozo izquierdo
+  ctx.fillRect(cx0+cw,0,pad.r,h); // Relleno fuera del pozo derecho
+  
+  // Etiquetas
+  ctx.fillStyle=T.muted; ctx.font='13px "Nunito", sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText('0',cx0,h-15);ctx.fillText('L',cx0+cw,h-15);
+  ctx.textAlign='right';
+  ctx.fillText('+1',cx0-12,cy0-ch*0.44+5);
+  ctx.fillText('-1',cx0-12,cy0+ch*0.44+5);
+
+  const N=400;
+  const plotN=(ni,alpha)=>{
+    const col=COLS[(ni-1) % COLS.length];
+    ctx.beginPath(); ctx.strokeStyle=col; ctx.lineWidth=3; // Líneas más gruesas
+    ctx.globalAlpha=alpha;
+    
+    // Relleno orgánico suave
+    ctx.fillStyle=col;
+    ctx.globalAlpha=alpha*0.1;
+    const pts=[];
+    for(let i=0;i<=N;i++){
+      const x=i/N;
+      const v=Math.sqrt(2/L)*Math.sin(ni*Math.PI*x*L/L);
+      pts.push({x:cx0+x*cw,y:cy0-v*ch*0.4});
+    }
+    ctx.beginPath();
+    pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+    ctx.lineTo(cx0+cw,cy0);ctx.lineTo(cx0,cy0);ctx.closePath();ctx.fill();
+    
+    // Trazo de la onda
+    ctx.globalAlpha=alpha; ctx.lineJoin = "round"; ctx.beginPath();
+    pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+    ctx.stroke(); ctx.globalAlpha=1;
+  };
+
+  if(ov){for(let ni=1;ni<=Math.min(n,6);ni++) plotN(ni,ni===n?1:0.25);}
+  else plotN(n,1);
+}
+
+function drawDensity(){
+  const n=+document.getElementById('d-n').value;
+  const L=+document.getElementById('d-L').value;
+  document.getElementById('d-n-v').textContent=n;
+  document.getElementById('d-L-v').textContent=L.toFixed(1)+' nm';
+  document.getElementById('d-mx').textContent=String(n);
+  document.getElementById('d-xex').textContent=(L/2).toFixed(2) + ' nm';
+
+  const {ctx,w,h}=initCvs('dc',280);
+  const T=themeColors();
+  const pad={t:50,b:40,l:60,r:40};
+  const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const cx0=pad.l;
+  ctx.clearRect(0,0,w,h);
+
+  // Muros visuales (afuera del pozo)
+  ctx.fillStyle=T.wall;
+  ctx.fillRect(0,0,cx0,h);
+  ctx.fillRect(cx0+cw,0,pad.r,h);
+
+  // Grilla
+  ctx.strokeStyle=T.grid;ctx.lineWidth=1;
+  [0,0.25,0.5,0.75,1].forEach(v=>{
+    const y=pad.t+ch-v*ch;
+    ctx.beginPath();ctx.moveTo(cx0,y);ctx.lineTo(cx0+cw,y);ctx.stroke();
+  });
+  
+  // Ejes
+  ctx.strokeStyle=T.axis;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx0,pad.t+ch);ctx.lineTo(cx0+cw,pad.t+ch);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx0,pad.t);ctx.lineTo(cx0,pad.t+ch);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx0+cw,pad.t);ctx.lineTo(cx0+cw,pad.t+ch);ctx.stroke();
+
+  const N=500;
+  const xs=Array.from({length:N},(_,i)=>i/(N-1));
+  const prob=xs.map(x=>{const v=Math.sqrt(2/L)*Math.sin(n*Math.PI*x);return v*v;});
+  const maxP=Math.max(...prob);
+  const classical=1/L;
+  const classY=pad.t+ch-(classical/maxP)*ch*0.85;
+
+  // Límite Clásico (Principio Correspondencia)
+  ctx.strokeStyle=T.green; ctx.lineWidth=2; ctx.setLineDash([6,6]);
+  ctx.beginPath();ctx.moveTo(cx0,classY);ctx.lineTo(cx0+cw,classY);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Relleno suave bajo la curva
+  ctx.fillStyle=T.blue; ctx.globalAlpha=0.15;
+  ctx.beginPath();
+  xs.forEach((x,i)=>{
+    const py=pad.t+ch-(prob[i]/maxP)*ch*0.85;
+    i===0?ctx.moveTo(cx0+x*cw,py):ctx.lineTo(cx0+x*cw,py);
+  });
+  ctx.lineTo(cx0+cw,pad.t+ch);ctx.lineTo(cx0,pad.t+ch);ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+
+  // Curva de densidad
+  ctx.strokeStyle=T.blue; ctx.lineWidth=3; ctx.lineJoin = "round";
+  ctx.beginPath();
+  xs.forEach((x,i)=>{
+    const py=pad.t+ch-(prob[i]/maxP)*ch*0.85;
+    i===0?ctx.moveTo(cx0+x*cw,py):ctx.lineTo(cx0+x*cw,py);
+  });
+  ctx.stroke();
+
+  // Valor Esperado ⟨x⟩
+  const xMidPx=cx0+cw/2;
+  ctx.strokeStyle=T.yellow; ctx.lineWidth=2.5; ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(xMidPx,pad.t);ctx.lineTo(xMidPx,pad.t+ch);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Textos
+  ctx.fillStyle=T.muted; ctx.font='13px "Nunito", sans-serif'; ctx.textAlign='center';
+  ctx.fillText('0',cx0,h-15);ctx.fillText('L',cx0+cw,h-15);
+  ctx.textAlign='right';
+  ctx.fillText('2/L',cx0-10,pad.t+ch-(1/maxP)*ch*0.85+5);
+
+  const infoEl=document.getElementById('d-info');
+  if(n>=6) infoEl.innerHTML=`A valores altos (<strong>n=${n}</strong>), la densidad se asemeja a la distribución plana clásica. Este es el hermoso <em>Principio de Correspondencia</em>.`;
+  else infoEl.innerHTML=`Para <strong>n=${n}</strong> existen <strong>${n}</strong> zonas de alta probabilidad, separadas por nodos donde la partícula <em>nunca</em> se encontrará.`;
+}
+
+function drawBarrier(){
+  const E=+document.getElementById('b-E').value;
+  const V0=+document.getElementById('b-V').value;
+  const a=+document.getElementById('b-a').value;
+  const m=+document.getElementById('b-m').value;
+  document.getElementById('b-E-v').textContent=E.toFixed(2);
+  document.getElementById('b-V-v').textContent=V0.toFixed(1);
+  document.getElementById('b-a-v').textContent=a.toFixed(1);
+  document.getElementById('b-m-v').textContent=m.toFixed(1);
+
+  let T_coef, R_coef;
+  const sub = E < V0;
+  if(sub){
+    const kappa=Math.sqrt(2*m*(V0-E));
+    const k=Math.sqrt(2*m*E);
+    const sh=Math.sinh(kappa*a);
+    const denom=1+(V0*V0*sh*sh)/(4*E*(V0-E));
+    T_coef=1/denom; R_coef=1-T_coef;
+  } else {
+    const kp=Math.sqrt(2*m*(E-V0));
+    const k=Math.sqrt(2*m*E);
+    if(E === V0) { T_coef = 1 / (1 + (m*V0*a*a)/2); R_coef = 1 - T_coef;}
+    else {
+      const sn=Math.sin(kp*a);
+      const denom=1+((V0*V0*sn*sn)/(4*E*(E-V0)));
+      T_coef=1/denom; R_coef=1-T_coef;
+    }
+  }
+
+  document.getElementById('b-T').textContent=(T_coef*100).toFixed(1)+'%';
+  document.getElementById('b-R').textContent=(R_coef*100).toFixed(1)+'%';
+  document.getElementById('b-reg').textContent=sub?'Efecto Túnel ⚛':'Clásico (Sobre barrera)';
+
+  const infoEl=document.getElementById('b-info');
+  if(sub){
+    infoEl.innerHTML=`Aunque la energía (<i>E</i> = ${E.toFixed(2)}) es menor que la barrera (<i>V</i><sub>0</sub> = ${V0.toFixed(1)}), la onda tiene un <strong>${(T_coef*100).toFixed(1)}%</strong> de probabilidad de "atravesar" la pared.`;
+  } else {
+    infoEl.innerHTML=`La energía supera la barrera, pero en física cuántica existe un <strong>${(R_coef*100).toFixed(1)}%</strong> de probabilidad de rebotar debido a la discontinuidad.`;
+  }
+
+  const {ctx,w,h}=initCvs('bc',300);
+  const T2=themeColors();
+  const pad={t:30,b:40,l:20,r:20};
+  const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const cx0=pad.l;
+  ctx.clearRect(0,0,w,h);
+
+  // Proporciones del espacio
+  const rL=0.35, rB=0.30;
+  const xBarL=cx0+rL*cw, xBarR=cx0+(rL+rB)*cw;
+  const maxV=Math.max(V0,E)*1.3;
+  const toY=v=>pad.t+ch-(v/maxV)*ch;
+
+  // Dibujar la Barrera V(x) con estilo "vidrio esmerilado" o bloque suave
+  ctx.fillStyle=T2.yellow; ctx.globalAlpha=0.15;
+  ctx.fillRect(xBarL,toY(V0),xBarR-xBarL,ch-(toY(V0)-pad.t));
+  ctx.globalAlpha=1;
+  ctx.strokeStyle=T2.yellow; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(xBarL, pad.t+ch); ctx.lineTo(xBarL, toY(V0));
+  ctx.lineTo(xBarR, toY(V0)); ctx.lineTo(xBarR, pad.t+ch); ctx.stroke();
+  
+  // Eje X base
+  ctx.strokeStyle=T2.axis; ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx0,toY(0));ctx.lineTo(cx0+cw,toY(0));ctx.stroke();
+
+  // Nivel de Energía E (Línea punteada vibrante)
+  ctx.strokeStyle=sub ? T2.red : T2.green; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(cx0,toY(E));ctx.lineTo(cx0+cw,toY(E));ctx.stroke();
+  ctx.setLineDash([]);
+
+  const k=Math.sqrt(2*m*E);
+  const kappa2=sub?Math.sqrt(2*m*(V0-E)):Math.sqrt(2*m*(E-V0));
+  const N=400;
+
+  // REGIÓN I: Onda Incidente + Reflejada (Animada estáticamente por fase matemática visual)
+  for(let i=0;i<=N;i++){
+    const frac=i/N;
+    const xAbs=frac*(rL+rB+rL);
+    if(xAbs>rL) continue;
+    const x=frac*cw;
+    const t=xAbs*15; 
+    const inc=Math.sin(k*t);
+    const ref=-R_coef*Math.sin(-k*t+Math.PI);
+    const v=(inc+ref)*0.35;
+    const px=cx0+x, py=toY(E)+v*ch*0.3;
+    if(i===0){ctx.beginPath();ctx.strokeStyle=T2.blue;ctx.lineWidth=3;ctx.lineJoin="round";ctx.moveTo(px,py);}
+    else ctx.lineTo(px,py);
+    if(i===N||frac>rL-1/N) ctx.stroke();
+  }
+
+  // REGIÓN II: Interior de la barrera (Decaimiento exponencial u oscilación reducida)
+  ctx.beginPath(); ctx.strokeStyle=sub?'#8b5cf6':T2.blue; ctx.lineWidth=3;
+  for(let i=0;i<=80;i++){
+    const frac=i/80;
+    const x=xBarL+frac*(xBarR-xBarL);
+    let v;
+    if(sub){v=Math.exp(-kappa2*(frac*a))*Math.cos(k*frac*a)*0.35;}
+    else{v=Math.cos(kappa2*frac*a)*0.35;}
+    const py=toY(E)+v*ch*0.3;
+    i===0?ctx.moveTo(x,py):ctx.lineTo(x,py);
+  }
+  ctx.stroke();
+
+  // REGIÓN III: Onda Transmitida (Amplitud atenuada)
+  ctx.beginPath(); ctx.strokeStyle=T2.green; ctx.lineWidth=3;
+  for(let i=0;i<=150;i++){
+    const frac=i/150;
+    const x=xBarR+frac*(cx0+cw-xBarR);
+    const t=frac*15;
+    const v=Math.sqrt(T_coef)*Math.sin(k*t)*0.35;
+    const py=toY(E)+v*ch*0.3;
+    i===0?ctx.moveTo(x,py):ctx.lineTo(x,py);
+  }
+  ctx.stroke();
+
+  // Etiquetas ambientales
+  ctx.fillStyle=T2.muted; ctx.font='13px "Nunito", sans-serif'; ctx.textAlign='center';
+  ctx.fillText('Región I',cx0+rL*cw/2,h-15);
+  ctx.fillText('Barrera',xBarL+(xBarR-xBarL)/2,h-15);
+  ctx.fillText('Región III',xBarR+(cx0+cw-xBarR)/2,h-15);
+  ctx.textAlign='right';
+  
+  ctx.fillStyle=T2.yellow; ctx.fillText('V₀',xBarL-12,toY(V0)+5);
+  ctx.fillStyle=sub ? T2.red : T2.green; ctx.fillText('Energía',cx0+cw,toY(E)-10);
+}
+
+function getCoeffs(n0,sigma,Nmax){
+  const raw=Array.from({length:Nmax},(_,i)=>{
+    const ni=i+1;
+    return Math.exp(-(ni-n0)*(ni-n0)/(2*sigma*sigma));
+  });
+  const norm=Math.sqrt(raw.reduce((s,v)=>s+v*v,0));
+  return raw.map(v=>v/norm);
+}
+
+function drawTemporal(t){
+  const n0=+document.getElementById('t-n').value;
+  const sig=+document.getElementById('t-s').value;
+  const Nmax=+document.getElementById('t-nm').value;
+  document.getElementById('t-sp').value; // track update only
+  
+  document.getElementById('t-n-v').textContent=n0;
+  document.getElementById('t-s-v').textContent=sig.toFixed(1);
+
+  const L=1, m=1;
+  const coeffs=getCoeffs(n0,sig,Nmax);
+  const N=300;
+  const xs=Array.from({length:N},(_,i)=>i/(N-1));
+
+  const psiRe=new Float64Array(N);
+  const psiIm=new Float64Array(N);
+  for(let ni=1;ni<=Nmax;ni++){
+    const c=coeffs[ni-1];
+    const En=(ni*ni*Math.PI*Math.PI)/(2*m*L*L);
+    const phase=En*t;
+    const cosP=Math.cos(phase), sinP=Math.sin(phase);
+    for(let i=0;i<N;i++){
+      const psiN=Math.sqrt(2/L)*Math.sin(ni*Math.PI*xs[i]);
+      psiRe[i]+=c*psiN*cosP;
+      psiIm[i]+=c*psiN*(-sinP);
+    }
+  }
+  const prob=xs.map((_,i)=>psiRe[i]*psiRe[i]+psiIm[i]*psiIm[i]);
+  const maxRe=Math.max(...psiRe.map(Math.abs),0.01);
+  const maxPr=Math.max(...prob,0.01);
+  
+  let xex=0;
+  prob.forEach((p,i)=>xex+=xs[i]*p*(1/N));
+  xex = xex * L / (prob.reduce((a,b)=>a+b,0)*(1/N));
+  xex = Math.min(1,Math.max(0,xex));
+
+  document.getElementById('t-xex').textContent=(xex*L).toFixed(3)+' nm';
+
+  const {ctx,w,h}=initCvs('tc',300);
+  const T2=themeColors();
+  const pad={t:40,b:40,l:30,r:30};
+  const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const cx0=pad.l,cy0=pad.t+ch/2;
+  ctx.clearRect(0,0,w,h);
+
+  // Muros del pozo
+  ctx.fillStyle=T2.wall;
+  ctx.fillRect(0,0,cx0,h); ctx.fillRect(cx0+cw,0,pad.r,h);
+
+  // Grilla base
+  ctx.strokeStyle=T2.grid;ctx.lineWidth=1;
+  [0.5,0,-0.5].forEach(v=>{
+    const y=cy0-v*ch*0.44;
+    ctx.beginPath();ctx.moveTo(cx0,y);ctx.lineTo(cx0+cw,y);ctx.stroke();
+  });
+  ctx.strokeStyle=T2.axis;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(cx0,cy0);ctx.lineTo(cx0+cw,cy0);ctx.stroke();
+
+  // Envolvente de Probabilidad |Ψ|² (Sombra suave roja)
+  ctx.fillStyle=T2.red; ctx.globalAlpha=0.15;
+  ctx.beginPath();
+  xs.forEach((x,i)=>{
+    const py=pad.t+ch-(prob[i]/maxPr)*ch*0.85;
+    i===0?ctx.moveTo(cx0+x*cw,py):ctx.lineTo(cx0+x*cw,py);
+  });
+  ctx.lineTo(cx0+cw,pad.t+ch);ctx.lineTo(cx0,pad.t+ch);ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+
+  // Línea Envolvente
+  ctx.strokeStyle=T2.red; ctx.lineWidth=2; ctx.lineJoin="round";
+  ctx.beginPath();
+  xs.forEach((x,i)=>{
+    const py=pad.t+ch-(prob[i]/maxPr)*ch*0.85;
+    i===0?ctx.moveTo(cx0+x*cw,py):ctx.lineTo(cx0+x*cw,py);
+  });
+  ctx.stroke();
+
+  // Oscilación Real Re[Ψ] (Onda interna azul)
+  ctx.strokeStyle=T2.blue; ctx.lineWidth=2.5; ctx.lineJoin="round";
+  ctx.beginPath();
+  xs.forEach((x,i)=>{
+    const py=cy0-(psiRe[i]/maxRe)*ch*0.42;
+    i===0?ctx.moveTo(cx0+x*cw,py):ctx.lineTo(cx0+x*cw,py);
+  });
+  ctx.stroke();
+
+  // Marcador de Posición Promedio ⟨x⟩(t)
+  const xexPx=cx0+xex*cw;
+  ctx.strokeStyle=T2.yellow; ctx.lineWidth=3; ctx.setLineDash([5,5]);
+  ctx.beginPath();ctx.moveTo(xexPx,pad.t);ctx.lineTo(xexPx,pad.t+ch);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Etiquetas
+  ctx.fillStyle=T2.muted; ctx.font='13px "Nunito", sans-serif'; ctx.textAlign='center';
+  ctx.fillText('0',cx0,h-15);ctx.fillText('L',cx0+cw,h-15);
+}
+
+function stopAnim(){
+  if(animId){cancelAnimationFrame(animId);animId=null;}
+}
+
+function startAnim(){
+  animRunning=true;
+  const btn = document.getElementById('t-play');
+  btn.innerHTML='<svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M14 19V5h4v14h-4zm-8 0V5h4v14H6z"/></svg> Pausar';
+  btn.classList.add('primary');
+  let last=null;
+  
+  function frame(ts){
+    if(!animRunning){animId=null;return;}
+    if(last!==null){
+      const sp=+document.getElementById('t-sp').value;
+      animT+=(ts-last)*0.001*sp*0.5;
+    }
+    last=ts;
+    document.getElementById('t-tv').textContent=animT.toFixed(2);
+    drawTemporal(animT);
+    animId=requestAnimationFrame(frame);
+  }
+  animId=requestAnimationFrame(frame);
+}
+
+function toggleAnim(){
+  const btn = document.getElementById('t-play');
+  if(animRunning){
+    animRunning=false;
+    btn.innerHTML='<svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Reanudar';
+    btn.classList.remove('primary');
+    stopAnim();
+  } else {
+    startAnim();
+  }
+}
+
+function resetAnim(){animT=0; if(!animRunning) drawTemporal(animT);}
+
+function renderAll(){
+  if(currentTab===0) drawWave();
+  else if(currentTab===1) drawDensity();
+  else if(currentTab===2) drawBarrier();
+  else if(currentTab===3 && !animRunning) drawTemporal(animT);
+}
+
+// Escuchadores de eventos para recálculo interactivo fluido
+['w-n','w-L','w-m','w-ov'].forEach(id=>document.getElementById(id).addEventListener('input',drawWave));
+['d-n','d-L'].forEach(id=>document.getElementById(id).addEventListener('input',drawDensity));
+['b-E','b-V','b-a','b-m'].forEach(id=>document.getElementById(id).addEventListener('input',drawBarrier));
+['t-n','t-s','t-sp','t-nm'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{if(!animRunning)drawTemporal(animT);}));
+
+// Refresco por resize y cambios de tema oscuro/claro
+window.addEventListener('resize',renderAll);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+
+// Primera carga
+drawWave();
+</script>
+</body>
+</html>
